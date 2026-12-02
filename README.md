@@ -66,3 +66,5 @@ For full **GPU `2× T4` throughput & VRAM benchmarks** across `4B`–`24B`, run 
 - **Kaggle Collection:** [Softsasi Enterprise AI Suite (20 items)](https://www.kaggle.com/work/collections/19710065)
 - **Ollama Profile:** [ollama.com/Softsasi](https://ollama.com/Softsasi)
 - **Website & Sitemap:** [softsasi.com](https://www.softsasi.com) · [softsasi.com/sitemap](https://www.softsasi.com/sitemap)
+
+- **Zenodo Technical Report DOI:** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24757016.svg)](https://doi.org/10.5281/zenodo.24757016) (`10.5281/zenodo.24757016`)
