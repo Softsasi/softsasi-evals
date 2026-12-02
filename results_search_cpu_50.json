@@ -1,0 +1,26 @@
+[
+  {
+    "task": "search",
+    "model": "softsasi/store-1-search",
+    "cases": 50,
+    "valid_schema_pct": 100.0,
+    "task_acc_pct": 86.0,
+    "gen_tok_per_sec": 4.4,
+    "avg_tokens": 18.4,
+    "avg_wall_ms": 15544.5,
+    "loaded_ram_mb": 626.8,
+    "loaded_vram_mb": 0.0
+  },
+  {
+    "task": "search",
+    "model": "qwen3.5:0.8b",
+    "cases": 50,
+    "valid_schema_pct": 0.0,
+    "task_acc_pct": 0.0,
+    "gen_tok_per_sec": 1.2,
+    "avg_tokens": 72.5,
+    "avg_wall_ms": 79726.4,
+    "loaded_ram_mb": 520.2,
+    "loaded_vram_mb": 0.0
+  }
+]
