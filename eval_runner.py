@@ -95,21 +95,21 @@ def check_sql_sqlite(text: str) -> bool:
     return True
 
 
-def score_case(task: str, pred: str, gold: str) -> Dict[str, bool]:
+def score_case(task: str, pred: str, gold: str, allow_lenient_parse: bool = False) -> Dict[str, bool]:
     raw_clean = strip_thinking(pred)
     has_think = "<think>" in (pred or "")
     has_fence = raw_clean.startswith("```")
+    strict_fmt = True if allow_lenient_parse else ((not has_think) and (not has_fence))
     if task == "search":
         try:
             p = try_parse_json(pred)
             g = json.loads(gold)
             if isinstance(g, list):
-                schema_ok = (not has_think) and (not has_fence) and isinstance(p, list) and all(isinstance(x, str) for x in p)
+                schema_ok = strict_fmt and isinstance(p, list) and all(isinstance(x, str) for x in p)
                 exact = set(p) == set(g) if isinstance(p, list) else False
             elif isinstance(g, dict):
                 schema_ok = (
-                    (not has_think)
-                    and (not has_fence)
+                    strict_fmt
                     and isinstance(p, dict)
                     and all(k in p and isinstance(p[k], list) and all(isinstance(s, str) for s in p[k]) for k in ("categories", "subcategories", "keywords"))
                 )
@@ -148,7 +148,7 @@ def score_case(task: str, pred: str, gold: str) -> Dict[str, bool]:
         try:
             p = try_parse_json(pred)
             ok = isinstance(p, dict) and ("columns" in p or "tasks" in p or "title" in p)
-            return {"valid_schema": ok and not has_think, "task_pass": ok}
+            return {"valid_schema": ok and (True if allow_lenient_parse else not has_think), "task_pass": ok}
         except Exception:
             return {"valid_schema": False, "task_pass": False}
 
@@ -173,7 +173,17 @@ def get_loaded_mem_mb(model_id: str) -> tuple:
     return 0.0, 0.0
 
 
-def benchmark_model(task: str, model_id: str, rows: List[dict], limit: int, num_predict: int) -> Dict[str, Any]:
+FAIR_FORMAT_HINTS = {
+    "search": "Return ONLY valid JSON matching the exact schema requested (either a JSON array of ID strings or {\"categories\": [...], \"subcategories\": [...], \"keywords\": [...]}). No prose or markdown.",
+    "verify": "Reply with ONLY one label: SUPPORTS, REFUTES, or NOT ENOUGH INFO.",
+    "erp": "Return ONLY a valid SQLite SELECT SQL query.",
+    "commerce": "Use <tool_call>{\"name\": ..., \"arguments\": {...}}</tool_call> when ordering or updating the cart.",
+    "kanban": "Return ONLY valid Softsasi Kanban Export v1 JSON with title, columns, and tasks.",
+    "publisher": "Write complete publish-ready copy with zero bracketed placeholders like [Company Name].",
+}
+
+
+def benchmark_model(task: str, model_id: str, rows: List[dict], limit: int, num_predict: int, mode: str = "softsasi") -> Dict[str, Any]:
     subset = rows[:limit]
     valid_schema = 0
     task_pass = 0
@@ -183,21 +193,28 @@ def benchmark_model(task: str, model_id: str, rows: List[dict], limit: int, num_
     ram_mb = 0.0
     vram_mb = 0.0
 
+    effective_predict = max(num_predict, 512) if mode in ("raw", "fair") else num_predict
+    allow_lenient = mode == "fair"
+
     for idx, r in enumerate(subset, 1):
-        msgs = [m for m in r["messages"] if m["role"] != "assistant"]
+        msgs = [dict(m) for m in r["messages"] if m["role"] != "assistant"]
+        if mode == "fair" and task in FAIR_FORMAT_HINTS:
+            hint = FAIR_FORMAT_HINTS[task]
+            if msgs and msgs[0]["role"] == "system":
+                msgs[0]["content"] = msgs[0]["content"].rstrip() + "\n" + hint
+            else:
+                msgs.insert(0, {"role": "system", "content": hint})
         gold = next((m["content"] for m in reversed(r["messages"]) if m["role"] == "assistant"), "")
+        payload = {
+            "model": model_id,
+            "messages": msgs,
+            "stream": False,
+            "options": {"temperature": 0.0, "num_predict": effective_predict},
+        }
+        if mode != "raw":
+            payload["think"] = False
         t0 = time.perf_counter()
-        resp = requests.post(
-            f"{OLLAMA_HOST}/api/chat",
-            json={
-                "model": model_id,
-                "messages": msgs,
-                "think": False,
-                "stream": False,
-                "options": {"temperature": 0.0, "num_predict": num_predict},
-            },
-            timeout=300,
-        ).json()
+        resp = requests.post(f"{OLLAMA_HOST}/api/chat", json=payload, timeout=300).json()
         dt = time.perf_counter() - t0
         out = (resp.get("message") or {}).get("content") or ""
         ec = resp.get("eval_count") or max(1, len(out) // 4)
@@ -206,7 +223,7 @@ def benchmark_model(task: str, model_id: str, rows: List[dict], limit: int, num_
         total_eval_ns += ed
         total_wall_s += dt
 
-        res = score_case(task, out, gold)
+        res = score_case(task, out, gold, allow_lenient_parse=allow_lenient)
         valid_schema += int(res["valid_schema"])
         task_pass += int(res["task_pass"])
 
@@ -216,12 +233,13 @@ def benchmark_model(task: str, model_id: str, rows: List[dict], limit: int, num_
 
         if idx % 5 == 0 or idx == len(subset):
             tps = total_eval_tokens / max(total_eval_ns / 1e9, 1e-6)
-            print(f"  [{model_id}] {idx}/{len(subset)} | schema={valid_schema}/{idx} | acc={task_pass}/{idx} | gen_tok/s={tps:.1f}", flush=True)
+            print(f"  [{model_id} | {mode}] {idx}/{len(subset)} | schema={valid_schema}/{idx} | acc={task_pass}/{idx} | gen_tok/s={tps:.1f}", flush=True)
 
     n = max(1, len(subset))
     return {
         "task": task,
         "model": model_id,
+        "mode": mode,
         "cases": len(subset),
         "valid_schema_pct": round(100.0 * valid_schema / n, 1),
         "task_acc_pct": round(100.0 * task_pass / n, 1),
@@ -239,6 +257,7 @@ def main():
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--num-predict", type=int, default=128)
     parser.add_argument("--models", nargs="+")
+    parser.add_argument("--mode", choices=["raw", "fair", "softsasi", "all"], default="all")
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
 
@@ -246,11 +265,21 @@ def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     rows = [json.loads(l) for l in open(os.path.join(base_dir, cfg["dataset"]), encoding="utf-8")]
 
-    models = args.models or [cfg["base_model"], cfg["softsasi_model"]]
     results = []
-    for mid in models:
-        print(f"\n=== Benchmarking {mid} on {args.task} ({min(args.limit, len(rows))} cases) ===", flush=True)
-        results.append(benchmark_model(args.task, mid, rows, args.limit, args.num_predict))
+    if args.mode == "all" and not args.models:
+        runs = [
+            (cfg["base_model"], "raw"),
+            (cfg["base_model"], "fair"),
+            (cfg["softsasi_model"], "softsasi"),
+        ]
+    else:
+        models = args.models or [cfg["base_model"], cfg["softsasi_model"]]
+        m_mode = "fair" if args.mode == "all" else args.mode
+        runs = [(mid, "softsasi" if "softsasi" in mid.lower() else m_mode) for mid in models]
+
+    for mid, run_mode in runs:
+        print(f"\n=== Benchmarking {mid} ({run_mode}) on {args.task} ({min(args.limit, len(rows))} cases) ===", flush=True)
+        results.append(benchmark_model(args.task, mid, rows, args.limit, args.num_predict, mode=run_mode))
 
     print("\n=== SUMMARY ===", flush=True)
     print(json.dumps(results, indent=2), flush=True)
