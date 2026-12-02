@@ -1,6 +1,7 @@
 # Softsasi Enterprise AI Suite: Purpose-Sized Open-Weight LLMs (0.8B to 24B) for English, Bangla, and Romanized Banglish Software Systems
 
-**Author:** Shakil Anower Samrat ([Softsasi](https://www.softsasi.com))  
+**Author:** Shakil Anower Samrat — [Softsasi NextGen Research](https://research.softsasi.com) ([Softsasi](https://www.softsasi.com))  
+**DOI (All Versions):** [10.5281/zenodo.24757015](https://doi.org/10.5281/zenodo.24757015)  
 **PDF:** [`Softsasi_Enterprise_AI_Suite_Technical_Report.pdf`](Softsasi_Enterprise_AI_Suite_Technical_Report.pdf)  
 **Reproducible Evals:** [github.com/Softsasi/softsasi-evals](https://github.com/Softsasi/softsasi-evals)
 

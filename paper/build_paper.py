@@ -33,7 +33,7 @@ def build_pdf_and_md(search_res):
         topMargin=0.7 * inch,
         bottomMargin=0.7 * inch,
         title="Softsasi Enterprise AI Suite: Purpose-Sized Open-Weight LLMs for English, Bangla, and Banglish Software Systems",
-        author="Shakil Anower Samrat, Softsasi Research",
+        author="Shakil Anower Samrat, Softsasi NextGen Research (Softsasi)",
     )
 
     styles = getSampleStyleSheet()
@@ -67,9 +67,11 @@ def build_pdf_and_md(search_res):
         title_s,
     ))
     story.append(Paragraph(
-        "Shakil Anower Samrat &middot; Softsasi Enterprise AI Lab, Bangladesh<br/>"
+        "Shakil Anower Samrat &middot; Softsasi NextGen Research (Softsasi), Bangladesh<br/>"
+        "Company: www.softsasi.com &middot; Research Lab: research.softsasi.com<br/>"
         "Code &amp; Evals: github.com/Softsasi/softsasi-evals &middot; Unified Suite: github.com/Softsasi/-Softsasi-AI-Suite<br/>"
-        "Hugging Face: huggingface.co/Softsasi &middot; Ollama: ollama.com/Softsasi &middot; Kaggle: kaggle.com/shakilanowersamrat",
+        "Hugging Face: huggingface.co/Softsasi &middot; Ollama: ollama.com/Softsasi &middot; Kaggle: kaggle.com/shakilanowersamrat<br/>"
+        "Zenodo DOI (All Versions): 10.5281/zenodo.24757015",
         meta_s,
     ))
 
@@ -286,14 +288,28 @@ def build_pdf_and_md(search_res):
     ))
     story.append(Preformatted(
         "@techreport{samrat2026softsasi,\n"
-        "  title     = {Softsasi Enterprise AI Suite: Purpose-Sized Open-Weight LLMs\n"
-        "               (0.8B to 24B) for English, Bangla, and Banglish Software},\n"
-        "  author    = {Samrat, Shakil Anower},\n"
-        "  institution = {Softsasi},\n"
-        "  year      = {2026},\n"
-        "  url       = {https://github.com/Softsasi/softsasi-evals}\n"
+        "  title       = {Softsasi Enterprise AI Suite: Purpose-Sized Open-Weight LLMs\n"
+        "                 (0.8B to 24B) for English, Bangla, and Banglish Software},\n"
+        "  author      = {Samrat, Shakil Anower},\n"
+        "  institution = {Softsasi NextGen Research, Softsasi},\n"
+        "  year        = {2026},\n"
+        "  doi         = {10.5281/zenodo.24757015},\n"
+        "  url         = {https://research.softsasi.com}\n"
         "}",
         code_s,
+    ))
+
+    story.append(Paragraph("References", h1_s))
+    ref_s = ParagraphStyle(
+        "Ref", parent=styles["Normal"], fontName="Helvetica", fontSize=8.4, leading=11.8, spaceAfter=3.5
+    )
+    story.append(Paragraph(
+        "[1] Qwen Team. <i>Qwen3 Technical Report</i> &amp; <i>Qwen3.5 Open-Weight Models</i> (0.8B, 4B, 8B, 14B). Alibaba Cloud, 2025–2026.<br/>"
+        "[2] Mistral AI. <i>Mistral-Small-24B-Instruct-2501</i>. Apache-2.0 Release, 2025.<br/>"
+        "[3] Thorne, J., Vlachos, A., Christodoulopoulos, C., &amp; Mittal, A. <i>FEVER: A Large-Scale Dataset for Fact Extraction and VERification</i>. NAACL-HLT, 2018.<br/>"
+        "[4] Han, D., &amp; Han, M. <i>Unsloth: Fast &amp; Memory-Efficient LoRA/QLoRA Fine-Tuning</i>. github.com/unslothai/unsloth, 2024–2026.<br/>"
+        "[5] Softsasi NextGen Research. <i>Softsasi Enterprise AI Suite &amp; Evaluation Harness</i>. www.softsasi.com &middot; research.softsasi.com &middot; github.com/Softsasi/softsasi-evals, 2026.",
+        ref_s,
     ))
 
     doc.build(story)
@@ -301,7 +317,8 @@ def build_pdf_and_md(search_res):
 
     md = (
         "# Softsasi Enterprise AI Suite: Purpose-Sized Open-Weight LLMs (0.8B to 24B) for English, Bangla, and Romanized Banglish Software Systems\n\n"
-        "**Author:** Shakil Anower Samrat ([Softsasi](https://www.softsasi.com))  \n"
+        "**Author:** Shakil Anower Samrat — [Softsasi NextGen Research](https://research.softsasi.com) ([Softsasi](https://www.softsasi.com))  \n"
+        "**DOI (All Versions):** [10.5281/zenodo.24757015](https://doi.org/10.5281/zenodo.24757015)  \n"
         "**PDF:** [`Softsasi_Enterprise_AI_Suite_Technical_Report.pdf`](Softsasi_Enterprise_AI_Suite_Technical_Report.pdf)  \n"
         "**Reproducible Evals:** [github.com/Softsasi/softsasi-evals](https://github.com/Softsasi/softsasi-evals)\n\n"
         "## Empirical Highlights (`50`-Case Held-Out CPU Benchmark)\n\n"
