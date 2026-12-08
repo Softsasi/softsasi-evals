@@ -1,0 +1,84 @@
+[
+  {
+    "task": "erp",
+    "model": "qwen3:4b",
+    "mode": "raw",
+    "cases": 50,
+    "gen_tok_per_sec": 42.8,
+    "avg_tokens": 512.0,
+    "avg_wall_ms": 12749.6,
+    "loaded_ram_mb": 3032.9,
+    "loaded_vram_mb": 3032.9,
+    "audit_note": "T4 GPU telemetry run; original v1 eval_runner checked SQLite-only syntax on mixed BI prose/JSON/MySQL rows (0% artifact). Multi-modality scorer fixed in eval_runner.py."
+  },
+  {
+    "task": "erp",
+    "model": "qwen3:4b",
+    "mode": "fair",
+    "cases": 50,
+    "gen_tok_per_sec": 42.4,
+    "avg_tokens": 511.9,
+    "avg_wall_ms": 12279.5,
+    "loaded_ram_mb": 3032.9,
+    "loaded_vram_mb": 3032.9,
+    "audit_note": "T4 GPU telemetry run prior to eval_runner.py multi-modality fix."
+  },
+  {
+    "task": "erp",
+    "model": "Softsasi/insight-1-erp",
+    "mode": "softsasi",
+    "cases": 50,
+    "gen_tok_per_sec": 42.1,
+    "avg_tokens": 171.6,
+    "avg_wall_ms": 5140.6,
+    "loaded_ram_mb": 3032.9,
+    "loaded_vram_mb": 3032.9,
+    "audit_note": "2.48x lower wall-clock latency (5.14s vs 12.75s raw) and 2.98x leaner token termination (171.6 vs 512.0 tok)."
+  },
+  {
+    "task": "kanban",
+    "model": "qwen3:14b",
+    "mode": "raw",
+    "cases": 50,
+    "gen_tok_per_sec": 11.6,
+    "avg_tokens": 512.0,
+    "avg_wall_ms": 46240.2,
+    "loaded_ram_mb": 9209.5,
+    "loaded_vram_mb": 9209.5,
+    "audit_note": "T4 GPU telemetry; 512-tok cap truncated Export v1 boards (gold avg ~2,216 tokens). Unseen 2x T4 probe reported separately."
+  },
+  {
+    "task": "kanban",
+    "model": "qwen3:14b",
+    "mode": "fair",
+    "cases": 50,
+    "gen_tok_per_sec": 11.5,
+    "avg_tokens": 510.2,
+    "avg_wall_ms": 45619.6,
+    "loaded_ram_mb": 9209.5,
+    "loaded_vram_mb": 9209.5,
+    "audit_note": "T4 GPU telemetry; 1/50 short modification fit inside 512 tokens (2.0%)."
+  },
+  {
+    "task": "kanban",
+    "model": "Softsasi/kanban-1-planner",
+    "mode": "softsasi",
+    "cases": 50,
+    "gen_tok_per_sec": 11.7,
+    "avg_tokens": 512.0,
+    "avg_wall_ms": 45849.6,
+    "loaded_ram_mb": 8947.8,
+    "loaded_vram_mb": 8947.8,
+    "audit_note": "261.7 MB lower T4 VRAM footprint (8947.8 MB vs 9209.5 MB); requires num_predict=2048 for full Export v1 boards."
+  },
+  {
+    "task": "publisher",
+    "model": "mistral-small:24b",
+    "mode": "raw",
+    "cases": 15,
+    "valid_schema_pct": 100.0,
+    "task_acc_pct": 100.0,
+    "gen_tok_per_sec": 4.4,
+    "audit_note": "Partial T4 run before 4h Colab session limit disconnected during fair mode."
+  }
+]

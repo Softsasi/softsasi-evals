@@ -207,8 +207,11 @@ def score_case(task: str, pred: str, gold: str, allow_lenient_parse: bool = Fals
 def get_loaded_mem_mb(model_id: str) -> tuple:
     try:
         ps = requests.get(f"{OLLAMA_HOST}/api/ps", timeout=5).json()
+        target = model_id.split(":")[0].lower()
         for m in ps.get("models", []):
-            if m.get("name", "").startswith(model_id.split(":")[0]) or m.get("model", "") == model_id:
+            name_l = m.get("name", "").lower()
+            model_l = m.get("model", "").lower()
+            if name_l.startswith(target) or model_l.startswith(target) or model_l == model_id.lower():
                 ram_mb = round(m.get("size", 0) / (1024 * 1024), 1)
                 vram_mb = round(m.get("size_vram", 0) / (1024 * 1024), 1)
                 return ram_mb, vram_mb

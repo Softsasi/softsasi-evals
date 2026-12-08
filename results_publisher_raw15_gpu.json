@@ -1,0 +1,11 @@
+[
+  {
+    "task": "publisher",
+    "model": "mistral-small:24b",
+    "mode": "raw",
+    "cases": 15,
+    "valid_schema_pct": 100.0,
+    "task_acc_pct": 100.0,
+    "gen_tok_per_sec": 4.4
+  }
+]
