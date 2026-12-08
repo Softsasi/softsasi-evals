@@ -1,0 +1,41 @@
+[
+  {
+    "task": "verify",
+    "model": "qwen2.5:1.5b",
+    "mode": "raw",
+    "cases": 50,
+    "valid_schema_pct": 100.0,
+    "task_acc_pct": 58.0,
+    "gen_tok_per_sec": 7.9,
+    "avg_tokens": 4.2,
+    "avg_wall_ms": 1684.7,
+    "loaded_ram_mb": 1115.2,
+    "loaded_vram_mb": 1115.2
+  },
+  {
+    "task": "verify",
+    "model": "qwen2.5:1.5b",
+    "mode": "fair",
+    "cases": 50,
+    "valid_schema_pct": 100.0,
+    "task_acc_pct": 46.0,
+    "gen_tok_per_sec": 155.0,
+    "avg_tokens": 4.4,
+    "avg_wall_ms": 65.1,
+    "loaded_ram_mb": 1115.2,
+    "loaded_vram_mb": 1115.2
+  },
+  {
+    "task": "verify",
+    "model": "Softsasi/neural-1-verify",
+    "mode": "softsasi",
+    "cases": 50,
+    "valid_schema_pct": 100.0,
+    "task_acc_pct": 70.0,
+    "gen_tok_per_sec": 163.9,
+    "avg_tokens": 4.1,
+    "avg_wall_ms": 93.3,
+    "loaded_ram_mb": 1115.2,
+    "loaded_vram_mb": 1115.2
+  }
+]

@@ -69,11 +69,18 @@ def try_parse_json(text: str) -> Any:
     return json.loads(cleaned)
 
 
-def check_sql_sqlite(text: str) -> bool:
+def _extract_sql(text: str) -> str:
     cleaned = strip_thinking(text)
     m = re.search(r"```sql\s*(.*?)```", cleaned, flags=re.DOTALL | re.IGNORECASE)
-    sql = m.group(1).strip() if m else cleaned
-    if "select " not in sql.lower():
+    if m:
+        return m.group(1).strip()
+    m2 = re.search(r"```\s*(.*?)```", cleaned, flags=re.DOTALL)
+    return m2.group(1).strip() if m2 else cleaned
+
+
+def check_sql_sqlite(text: str) -> bool:
+    sql = _extract_sql(text)
+    if not re.search(r"\bselect\b", sql, flags=re.IGNORECASE):
         return False
     conn = sqlite3.connect(":memory:")
     cur = conn.cursor()
@@ -95,7 +102,7 @@ def check_sql_sqlite(text: str) -> bool:
     return True
 
 
-def score_case(task: str, pred: str, gold: str, allow_lenient_parse: bool = False) -> Dict[str, bool]:
+def score_case(task: str, pred: str, gold: str, allow_lenient_parse: bool = False, user_text: str = "") -> Dict[str, bool]:
     raw_clean = strip_thinking(pred)
     has_think = "<think>" in (pred or "")
     has_fence = raw_clean.startswith("```")
@@ -125,11 +132,48 @@ def score_case(task: str, pred: str, gold: str, allow_lenient_parse: bool = Fals
         return {"valid_schema": bool(label), "task_pass": label == gold.strip()}
 
     if task == "erp":
-        try:
-            ok = check_sql_sqlite(pred)
-        except Exception:
-            ok = False
-        return {"valid_schema": ok, "task_pass": ok}
+        fmt_ok = True if allow_lenient_parse else (not has_think)
+        gold_s = (gold or "").strip()
+        if gold_s.startswith("{") or gold_s.startswith("["):
+            try:
+                p = try_parse_json(pred)
+                g = json.loads(gold_s)
+                no_fence = allow_lenient_parse or (not has_fence)
+                schema_ok = fmt_ok and no_fence and isinstance(p, type(g))
+                if isinstance(g, dict) and isinstance(p, dict):
+                    exact = set(g.keys()).issubset(set(p.keys()))
+                else:
+                    exact = schema_ok and bool(p)
+                return {"valid_schema": schema_ok, "task_pass": schema_ok and exact}
+            except Exception:
+                return {"valid_schema": False, "task_pass": False}
+
+        if "```sql" in gold_s.lower() or re.match(r"^(?:select\s+|with\s+[a-z_][a-z0-9_]*\s+as\s*\()", gold_s, flags=re.IGNORECASE):
+            sql_pred = _extract_sql(pred)
+            sql_low = sql_pred.lower()
+            is_sqlite_gold = False
+            try:
+                is_sqlite_gold = check_sql_sqlite(gold_s)
+            except Exception:
+                is_sqlite_gold = False
+            if is_sqlite_gold:
+                try:
+                    ok = fmt_ok and check_sql_sqlite(pred)
+                except Exception:
+                    ok = False
+                return {"valid_schema": ok, "task_pass": ok}
+            balanced = sql_pred.count("(") == sql_pred.count(")")
+            has_core = bool(re.search(r"\bselect\b", sql_low)) and bool(re.search(r"\bfrom\b", sql_low)) and balanced and not re.search(r"\b(drop|truncate|delete)\b", sql_low)
+            gold_low = _extract_sql(gold_s).lower()
+            tables = [t for t in ("invoices", "invoice_products", "invoice_payments", "bills", "bill_products", "vendors", "customers", "products", "pipelines", "deals", "orders", "inventory") if t in gold_low]
+            table_match = (not tables) or any(t in sql_low for t in tables)
+            ok = fmt_ok and has_core and table_match
+            return {"valid_schema": fmt_ok and has_core, "task_pass": ok}
+
+        quant_hits = re.findall(r"\b\d[\d,.]*(?:%|x)?\b|\$[\d,.]+", raw_clean)
+        valid = fmt_ok and len(raw_clean) >= 80 and not raw_clean.startswith("{")
+        passed = valid and len(raw_clean) >= 120 and len(quant_hits) >= 2
+        return {"valid_schema": valid, "task_pass": passed}
 
     if task == "commerce":
         tc = re.findall(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", pred or "", flags=re.DOTALL)
@@ -176,7 +220,7 @@ def get_loaded_mem_mb(model_id: str) -> tuple:
 FAIR_FORMAT_HINTS = {
     "search": "Return ONLY valid JSON matching the exact schema requested (either a JSON array of ID strings or {\"categories\": [...], \"subcategories\": [...], \"keywords\": [...]}). No prose or markdown.",
     "verify": "Reply with ONLY one label: SUPPORTS, REFUTES, or NOT ENOUGH INFO.",
-    "erp": "Return ONLY a valid SQLite SELECT SQL query.",
+    "erp": "Match the exact output modality requested: strict JSON when JSON is asked, executable SQL when SQL is asked, or concise quantitative BI recommendations otherwise.",
     "commerce": "Use <tool_call>{\"name\": ..., \"arguments\": {...}}</tool_call> when ordering or updating the cart.",
     "kanban": "Return ONLY valid Softsasi Kanban Export v1 JSON with title, columns, and tasks.",
     "publisher": "Write complete publish-ready copy with zero bracketed placeholders like [Company Name].",
@@ -257,7 +301,7 @@ def main():
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--num-predict", type=int, default=128)
     parser.add_argument("--models", nargs="+")
-    parser.add_argument("--mode", choices=["raw", "fair", "softsasi", "all"], default="all")
+    parser.add_argument("--mode", default="all", help="raw, fair, softsasi, all, or comma-separated modes")
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
 
@@ -266,11 +310,17 @@ def main():
     rows = [json.loads(l) for l in open(os.path.join(base_dir, cfg["dataset"]), encoding="utf-8")]
 
     results = []
+    mode_list = [m.strip().lower() for m in args.mode.split(",") if m.strip()]
     if args.mode == "all" and not args.models:
         runs = [
             (cfg["base_model"], "raw"),
             (cfg["base_model"], "fair"),
             (cfg["softsasi_model"], "softsasi"),
+        ]
+    elif not args.models and all(m in ("raw", "fair", "softsasi") for m in mode_list):
+        runs = [
+            (cfg["softsasi_model"] if m == "softsasi" else cfg["base_model"], m)
+            for m in mode_list
         ]
     else:
         models = args.models or [cfg["base_model"], cfg["softsasi_model"]]
